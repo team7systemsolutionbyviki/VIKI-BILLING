@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VIKI BILLING</title>
+
+<style>
+body{margin:0;font-family:system-ui;background:#f3f4f6}
+header{background:#2563eb;color:#fff;padding:12px;text-align:center;font-weight:bold}
+nav{display:flex}
+nav button{flex:1;padding:12px;border:none;font-size:16px;cursor:pointer}
+.active{background:#1e40af;color:#fff}
+.container{padding:10px}
+.card{background:#fff;border-radius:8px;padding:10px;margin-bottom:10px;box-shadow:0 2px 5px rgba(0,0,0,.1)}
+input,select,button{padding:8px;font-size:14px;width:100%;margin-top:6px}
+button{border:none;border-radius:6px}
+.green{background:#22c55e;color:#fff}
+.dark{background:#111827;color:#fff}
+.blue{background:#2563eb;color:#fff}
+
+/* ITEM MASTER */
+.master-item{
+ display:grid;
+ grid-template-columns:1fr 60px 80px 40px;
+ gap:6px;
+ background:#f9fafb;
+ padding:8px;
+ border-radius:6px;
+ margin-bottom:6px;
+}
+.master-item button{background:#ef4444;color:#fff}
+.category-badge{
+ display:inline-block;
+ background:#e0e7ff;
+ padding:4px 8px;
+ border-radius:12px;
+ margin:4px;
+}
+
+/* BILLING */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.item-card{
+ background:#e5e7eb;
+ border-radius:8px;
+ padding:6px;
+ text-align:center;
+ cursor:pointer;
+}
+.item-card img{
+ width:100%;
+ height:90px;
+ object-fit:cover;
+ border-radius:6px;
+ background:#fff;
+}
+
+/* CART */
+.cart-item{
+ display:grid;
+ grid-template-columns:1.5fr .7fr 1fr .7fr .4fr;
+ gap:6px;
+ align-items:center;
+ background:#f9fafb;
+ padding:8px;
+ border-radius:6px;
+ margin-bottom:6px;
+}
+.qty-box{display:flex;gap:4px;justify-content:center}
+.qty-box button{width:26px;height:26px;padding:0}
+.remove-btn{background:#ef4444;color:#fff;width:28px;height:28px;padding:0}
+.total{text-align:right;font-size:18px;font-weight:bold}
+
+/* REPORT */
+.report-table{width:100%;border-collapse:collapse}
+.report-table th,.report-table td{
+ border:1px solid #ccc;
+ padding:6px;
+ font-size:13px;
+ text-align:center
+}
+.filter-grid{
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+ gap:6px;
+}
+
+/* PRINT */
+.receipt{display:none;width:58mm;font-family:monospace;font-size:12px}
+.receipt hr{border:none;border-top:1px dashed #000}
+@media print{
+ body *{display:none}
+ .receipt,.receipt *{display:block}
+}
+</style>
+</head>
+
+<body>
+
+<header>VIKI-BILLING</header>
+<center>CONTACT : 9360039283 , 7603979339</center>
+
+<nav>
+  <button id="btnAdmin" class="active" onclick="showPage('admin')">Item Master</button>
+  <button id="btnBill" onclick="showPage('billing')">Billing</button>
+  <button id="btnReport" onclick="showPage('report')">Report</button>
+</nav>
+
+<!-- ITEM MASTER -->
+<div id="admin" class="container">
+ <div class="card">
+  <h3>Add Item</h3>
+  <input id="iname" placeholder="Item name">
+  <input id="iprice" type="number" placeholder="Price">
+  <select id="icatSelect"></select>
+  <input id="newCat" placeholder="Or add new category">
+  <input id="iimg" placeholder="Image URL">
+  <button class="green" onclick="addItem()">Save Item</button>
+ </div>
+
+ <div class="card">
+  <h3>Categories</h3>
+  <div id="categoryList"></div>
+ </div>
+
+ <div class="card">
+  <h3>Item List</h3>
+  <div id="itemMasterList"></div>
+ </div>
+</div>
+
+<!-- BILLING -->
+<div id="billing" class="container" style="display:none">
+ <div class="card">
+  <h3>Items</h3>
+  <select id="catFilter"></select>
+  <div class="grid" id="itemGrid"></div>
+ </div>
+
+ <div class="card">
+  <h3>Cart</h3>
+  <div id="cartList"></div>
+  <div class="total">₹ <span id="grandTotal">0</span></div>
+
+  <label><input type="radio" name="pay" value="Cash" checked> Cash</label>
+  <label><input type="radio" name="pay" value="GPay"> GPay</label>
+
+  <button class="green" onclick="completeSale()">Complete Sale</button>
+  <button class="dark" onclick="printCurrent()">🖨 Print</button>
+  <button class="green" onclick="waCurrent()">📲 WhatsApp</button>
+ </div>
+</div>
+
+<!-- REPORT -->
+<div id="report" class="container" style="display:none">
+
+ <div class="card">
+  <h3>Today Summary</h3>
+  <div style="display:flex;justify-content:space-between;font-size:16px;font-weight:bold">
+   <div>Today Bills: <span id="todayBills">0</span></div>
+   <div>Today Sales: ₹ <span id="todayTotal">0</span></div>
+  </div>
+ </div>
+
+ <div class="card">
+  <h3>Search / Filter</h3>
+  <div class="filter-grid">
+   <input type="date" id="fromDate">
+   <input type="date" id="toDate">
+   <input placeholder="Order ID" id="billId">
+   <input type="number" placeholder="Min Amount" id="minAmt">
+   <input type="number" placeholder="Max Amount" id="maxAmt">
+  </div>
+  <button class="blue" onclick="renderReport()">Apply Filter</button>
+  <button class="dark" onclick="exportExcel()">⬇ Export Excel</button>
+ </div>
+
+ <div class="card">
+  <table class="report-table">
+   <thead>
+    <tr>
+     <th>ID</th>
+     <th>Date & Time</th>
+     <th>Pay</th>
+     <th>Total</th>
+     <th>Print</th>
+     <th>WhatsApp</th>
+    </tr>
+   </thead>
+   <tbody id="reportBody"></tbody>
+  </table>
+ </div>
+</div>
+
+<!-- RECEIPT -->
+<div class="receipt" id="receipt">
+ <center><b>VIKI-BILLING</b></center>
+ <hr>
+ <div id="rMeta"></div>
+ <hr>
+ <div id="rItems"></div>
+ <hr>
+ <div id="rTotal"></div>
+ <div id="rPay"></div>
+ <center>Thank You</center>
+</div>
+
+<script>
+/* DATA */
+let items = JSON.parse(localStorage.getItem("items")) || [
+ {name:"Tea",price:10,cat:"Tea",img:"https://i.imgur.com/4YQZ6xF.jpg"},
+ {name:"Coffee",price:20,cat:"Coffee",img:"https://i.imgur.com/9z3sK0T.jpg"}
+];
+let categories = JSON.parse(localStorage.getItem("categories")) || ["Tea","Coffee"];
+let cart=[];
+let sales = JSON.parse(localStorage.getItem("sales")) || [];
+
+const saveItems=()=>localStorage.setItem("items",JSON.stringify(items));
+const saveCats=()=>localStorage.setItem("categories",JSON.stringify(categories));
+const saveSales=()=>localStorage.setItem("sales",JSON.stringify(sales));
+
+/* NAV */
+function showPage(p){
+ admin.style.display=p==="admin"?"block":"none";
+ billing.style.display=p==="billing"?"block":"none";
+ report.style.display=p==="report"?"block":"none";
+ btnAdmin.classList.toggle("active",p==="admin");
+ btnBill.classList.toggle("active",p==="billing");
+ btnReport.classList.toggle("active",p==="report");
+ if(p==="admin") renderItemMaster();
+ if(p==="billing") renderItems();
+ if(p==="report") renderReport();
+}
+
+/* ITEM MASTER */
+function renderCategories(){
+ icatSelect.innerHTML='<option value="">Select category</option>';
+ categories.forEach(c=>icatSelect.innerHTML+=`<option>${c}</option>`);
+ categoryList.innerHTML=categories.map(c=>`<span class="category-badge">${c}</span>`).join("");
+}
+function addItem(){
+ let name=iname.value.trim(),
+     price=+iprice.value,
+     cat=newCat.value.trim()||icatSelect.value,
+     img=iimg.value.trim();
+ if(!name||!price||!cat) return alert("Fill all fields");
+ if(!categories.includes(cat)) categories.push(cat);
+ items.push({name,price,cat,img});
+ saveItems(); saveCats();
+ iname.value=iprice.value=newCat.value=iimg.value="";
+ renderItemMaster();
+}
+function renderItemMaster(){
+ renderCategories();
+ itemMasterList.innerHTML="";
+ items.forEach((i,idx)=>{
+  itemMasterList.innerHTML+=`
+   <div class="master-item">
+    <div>${i.name}</div>
+    <div>₹${i.price}</div>
+    <div>${i.cat}</div>
+    <button onclick="items.splice(${idx},1);saveItems();renderItemMaster()">🗑</button>
+   </div>`;
+ });
+}
+
+/* BILLING */
+function renderItems(){
+ let cats=[...new Set(items.map(i=>i.cat))];
+ catFilter.innerHTML='<option value="">All</option>'+cats.map(c=>`<option>${c}</option>`).join("");
+ drawGrid(); catFilter.onchange=drawGrid;
+}
+function drawGrid(){
+ itemGrid.innerHTML="";
+ items.filter(i=>!catFilter.value||i.cat===catFilter.value)
+ .forEach(i=>{
+  itemGrid.innerHTML+=`
+   <div class="item-card" onclick="addToCart('${i.name}')">
+    <img src="${i.img}" onerror="this.style.display='none'">
+    <div>${i.name}<br>₹${i.price}</div>
+   </div>`;
+ });
+}
+function addToCart(name){
+ let i=items.find(x=>x.name===name);
+ let c=cart.find(x=>x.name===name);
+ c?c.qty++:cart.push({...i,qty:1});
+ renderCart();
+}
+function renderCart(){
+ cartList.innerHTML="";
+ let total=0;
+ cart.forEach((i,x)=>{
+  let lt=i.qty*i.price; total+=lt;
+  cartList.innerHTML+=`
+   <div class="cart-item">
+    <div>${i.name}</div>
+    <div>₹${i.price}</div>
+    <div class="qty-box">
+     <button onclick="cart[${x}].qty--;if(cart[${x}].qty<=0)cart.splice(${x},1);renderCart()">−</button>
+     <span>${i.qty}</span>
+     <button onclick="cart[${x}].qty++;renderCart()">+</button>
+    </div>
+    <div>₹${lt}</div>
+    <button class="remove-btn" onclick="cart.splice(${x},1);renderCart()">✕</button>
+   </div>`;
+ });
+ grandTotal.innerText=total;
+}
+function getPay(){return document.querySelector('input[name=pay]:checked').value;}
+function completeSale(){
+ if(!cart.length) return;
+ const now=new Date();
+ sales.push({
+  id:sales.length+1,
+  dateKey:now.toISOString().slice(0,10),
+  dateTime:now.toLocaleString(),
+  pay:getPay(),
+  items:JSON.parse(JSON.stringify(cart))
+ });
+ saveSales();
+ cart=[];renderCart();
+}
+
+/* REPORT + TODAY TOTAL */
+function renderReport(){
+  reportBody.innerHTML = "";
+
+  const today = new Date().toISOString().slice(0,10);
+
+  let todaySalesAmount = 0;   // ✅ renamed
+  let todayBillCount   = 0;   // ✅ renamed
+
+  sales.forEach((s, i) => {
+    let total = s.items.reduce((a, b) => a + b.qty * b.price, 0);
+
+    if (s.dateKey === today) {
+      todaySalesAmount += total;
+      todayBillCount++;
+    }
+
+    reportBody.innerHTML += `
+      <tr>
+        <td>${s.id}</td>
+        <td>${s.dateTime}</td>
+        <td>${s.pay}</td>
+        <td>₹${total}</td>
+        <td><button onclick="printReceipt(sales[${i}])">🖨</button></td>
+        <td><button onclick="wa(sales[${i}].items, sales[${i}].pay)">📲</button></td>
+      </tr>
+    `;
+  });
+
+  // ✅ UPDATE UI (THIS WAS MISSING / BROKEN)
+  document.getElementById("todayTotal").innerText = todaySalesAmount;
+  document.getElementById("todayBills").innerText = todayBillCount;
+}
+
+/* PRINT */
+function printReceipt(s){
+ rMeta.innerHTML=`Order ID : ${s.id}<br>Date : ${s.dateTime}`;
+ let h="",t=0;
+ s.items.forEach(i=>{let lt=i.qty*i.price;t+=lt;h+=`${i.name} ${i.qty}x${i.price} = ${lt}<br>`;});
+ rItems.innerHTML=h;
+ rTotal.innerHTML="TOTAL : ₹"+t;
+ rPay.innerHTML="PAYMENT : "+s.pay;
+ window.print();
+}
+function printCurrent(){
+ const now=new Date();
+ printReceipt({id:"TEMP",dateTime:now.toLocaleString(),pay:getPay(),items:cart});
+}
+
+/* WHATSAPP */
+function wa(items,pay){
+ let m="BILL\n\n",t=0;
+ items.forEach(i=>{let lt=i.qty*i.price;t+=lt;m+=`${i.name} ${i.qty}x${i.price}=${lt}\n`;});
+ m+=`\nTotal ₹${t}\nPay ${pay}`;
+ window.open("https://wa.me/?text="+encodeURIComponent(m));
+}
+function waCurrent(){wa(cart,getPay());}
+
+/* EXPORT */
+function exportExcel(){
+ let csv="Order ID,Date & Time,Payment,Items,Total\n";
+ sales.forEach(s=>{
+  let total=0,itemsText="";
+  s.items.forEach(i=>{let lt=i.qty*i.price;total+=lt;itemsText+=`${i.name}(${i.qty}x${i.price}) `;});
+  csv+=`${s.id},"${s.dateTime}",${s.pay},"${itemsText.trim()}",${total}\n`;
+ });
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([csv]));
+ a.download="sales_report.csv";
+ a.click();
+}
+</script>
+
+</body>
+</html>
